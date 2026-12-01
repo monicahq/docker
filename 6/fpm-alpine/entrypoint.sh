@@ -40,7 +40,7 @@ if expr "$1" : "apache" 1>/dev/null || [[ "$1" = "php-fpm" ]]; then
     fi
 
     if [[ -z "${APP_KEY:-}" ]]; then
-        ${ARTISAN} key:generate --no-interaction
+        php artisan key:generate --no-interaction
         key=$(grep APP_KEY .env | cut -c 9-)
         echo "APP_KEY generated: $key — save it for later usage."
     else

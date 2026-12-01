@@ -1,4 +1,4 @@
-FROM php:8.3-apache
+FROM php:8.5-fpm-alpine
 
 # opencontainers annotations https://github.com/opencontainers/image-spec/blob/master/annotations.md
 LABEL org.opencontainers.image.authors="Alexis Saettler <alexis@saettler.org>" \
@@ -11,76 +11,79 @@ LABEL org.opencontainers.image.authors="Alexis Saettler <alexis@saettler.org>" \
 # entrypoint.sh dependencies
 RUN set -ex; \
     \
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
+    apk add --no-cache \
         bash \
-        busybox-static \
-    ; \
-    rm -rf /var/lib/apt/lists/*
+        coreutils
 
 # Install required PHP extensions
 RUN set -ex; \
     \
-    savedAptMark="$(apt-mark showmanual)"; \
-    \
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
-        libicu-dev \
-        zlib1g-dev \
-        libzip-dev \
+    apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        autoconf \
+        freetype-dev \
+        gmp-dev \
+        icu-dev \
+        libjpeg-turbo-dev \
         libpng-dev \
         libpq-dev \
-        libxml2-dev \
-        libfreetype6-dev \
-        libjpeg62-turbo-dev \
-        libgmp-dev \
         libmemcached-dev \
-        libssl-dev \
         libwebp-dev \
-        libcurl4-openssl-dev \
+        libxml2-dev \
+        libzip-dev \
+        lz4-dev \
+        postgresql-dev \
     ; \
     \
-    debMultiarch="$(dpkg-architecture --query DEB_BUILD_MULTIARCH)"; \
-    if [ ! -e /usr/include/gmp.h ]; then ln -s /usr/include/$debMultiarch/gmp.h /usr/include/gmp.h; fi;\
     docker-php-ext-configure intl; \
     docker-php-ext-configure gd --with-jpeg --with-freetype --with-webp; \
     docker-php-ext-configure gmp; \
-    docker-php-ext-install -j$(nproc) \
-        intl \
-        zip \
+    docker-php-ext-install -j "$(nproc)" \
         bcmath \
         gd \
         gmp \
-        pdo_mysql \
+        intl \
         mysqli \
+        pdo_mysql \
         pdo_pgsql \
         soap \
+        zip \
     ; \
-    \
 # pecl will claim success even if one install fails, so we need to perform each install separately
-    pecl install APCu-5.1.26; \
-    pecl install memcached-3.3.0; \
-    pecl install redis-6.2.0; \
+    pecl install APCu-5.1.28; \
+    pecl install memcached-3.4.0; \
+    pecl install --configureoptions 'enable-redis-zstd="yes" enable-redis-lz4="yes"' \
+        redis-6.3.0; \
     \
     docker-php-ext-enable \
         apcu \
         memcached \
         redis \
     ; \
+    rm -r /tmp/pear; \
     \
-# reset apt-mark's "manual" list so that "purge --auto-remove" will remove all build dependencies
-    apt-mark auto '.*' > /dev/null; \
-    apt-mark manual $savedAptMark; \
-    ldd "$(php -r 'echo ini_get("extension_dir");')"/*.so \
-        | awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); print so }' \
-        | sort -u \
-        | xargs -r dpkg-query -S \
-        | cut -d: -f1 \
-        | sort -u \
-        | xargs -rt apt-mark manual; \
+    runDeps="$( \
+        scanelf --needed --nobanner --format '%n#p' --recursive /usr/local/lib/php/extensions \
+            | tr ',' '\n' \
+            | sort -u \
+            | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
+    )"; \
+    apk add --no-network --virtual .monica-phpext-rundeps $runDeps; \
+    apk del --no-network .build-deps
+
+# Development mounts the checkout over the application, so the container writes vendor,
+# node_modules, storage and .env into it. Matching the identifiers of the user outside leaves
+# those files theirs. A group already carrying the identifier is left as it is, since all the
+# user needs is to belong to it.
+ARG UID=1000
+ARG GID=1000
+RUN set -ex; \
     \
-    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
-    rm -rf /var/lib/apt/lists/*
+    addgroup -g "${GID}" monica; \
+    adduser -u "${UID}" -G monica -h /home/monica -D monica; \
+    mkdir -p /var/www/html; \
+    chown monica:monica /var/www/html;
+ENV HOME=/home/monica
 
 # Set crontab for schedules
 RUN set -ex; \
@@ -99,7 +102,6 @@ ENV PHP_MEMORY_LIMIT="512M" \
     PHP_UPLOAD_LIMIT="512M"
 RUN set -ex; \
     \
-    docker-php-ext-enable opcache; \
     { \
         echo '[opcache]'; \
         echo 'opcache.enable=1'; \
@@ -110,55 +112,36 @@ RUN set -ex; \
         echo 'opcache.max_wasted_percentage=${PHP_OPCACHE_MAX_WASTED_PERCENTAGE}'; \
         echo 'opcache.interned_strings_buffer=16'; \
         echo 'opcache.fast_shutdown=1'; \
-    } > $PHP_INI_DIR/conf.d/opcache-recommended.ini; \
+    } > ${PHP_INI_DIR}/conf.d/opcache-recommended.ini; \
     \
-    echo 'apc.enable_cli=1' >> $PHP_INI_DIR/conf.d/docker-php-ext-apcu.ini; \
+    echo 'apc.enable_cli=1' >> ${PHP_INI_DIR}/conf.d/docker-php-ext-apcu.ini; \
     \
     { \
         echo 'memory_limit=${PHP_MEMORY_LIMIT}'; \
         echo 'upload_max_filesize=${PHP_UPLOAD_LIMIT}'; \
         echo 'post_max_size=${PHP_UPLOAD_LIMIT}'; \
-    } > $PHP_INI_DIR/conf.d/limits.ini;
+    } > ${PHP_INI_DIR}/conf.d/limits.ini;
 
-RUN set -ex; \
-    \
-    a2enmod headers rewrite remoteip; \
-    { \
-        echo RemoteIPHeader X-Real-IP; \
-        echo RemoteIPTrustedProxy 10.0.0.0/8; \
-        echo RemoteIPTrustedProxy 172.16.0.0/12; \
-        echo RemoteIPTrustedProxy 192.168.0.0/16; \
-    } > $APACHE_CONFDIR/conf-available/remoteip.conf; \
-    a2enconf remoteip
 
-# set apache config LimitRequestBody
-ENV APACHE_BODY_LIMIT 1073741824
-RUN set -ex; \
-    \
-    { \
-        echo 'LimitRequestBody ${APACHE_BODY_LIMIT}'; \
-    } > $APACHE_CONFDIR/conf-available/apache-limits.conf; \
-    a2enconf apache-limits
 
-RUN set -ex; \
-    APACHE_DOCUMENT_ROOT=/var/www/html/public; \
-    sed -ri -e "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" $APACHE_CONFDIR/sites-available/*.conf; \
-    sed -ri -e "s!/var/www/!${APACHE_DOCUMENT_ROOT}!g" $APACHE_CONFDIR/apache2.conf $APACHE_CONFDIR/conf-available/*.conf
+COPY entrypoint.sh \
+    queue.sh \
+    cron.sh \
+    /usr/local/bin/
 
 WORKDIR /var/www/html
 
 # Define Monica version
-ENV MONICA_VERSION v5.0.0-beta.5
-LABEL org.opencontainers.image.revision="0c9a7dd1405f71fc46ea97f87b6c4ae67a423df3" \
-      org.opencontainers.image.version="v5.0.0-beta.5"
+ENV MONICA_VERSION=v6.0.0-preview.1
+LABEL org.opencontainers.image.revision="0f2f7d85ca9dd515a7fb4fb59803ec41283fb7e4" \
+      org.opencontainers.image.version="v6.0.0-preview.1"
 
 RUN set -ex; \
-    fetchDeps=" \
+    \
+    apk add --no-cache --virtual .fetch-deps \
+        bzip2 \
         gnupg \
-        dirmngr \
-    "; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends $fetchDeps; \
+    ; \
     \
     for ext in tar.bz2 tar.bz2.asc; do \
         curl -fsSL -o monica-${MONICA_VERSION}.$ext "https://github.com/monicahq/monica/releases/download/${MONICA_VERSION}/monica-${MONICA_VERSION}.$ext"; \
@@ -170,21 +153,15 @@ RUN set -ex; \
     gpg --batch --verify monica-${MONICA_VERSION}.tar.bz2.asc monica-${MONICA_VERSION}.tar.bz2; \
     \
     tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1; \
+    chown --recursive monica:monica /var/www/html; \
     \
     gpgconf --kill all; \
     rm -rf "$GNUPGHOME" monica-${MONICA_VERSION}.tar.bz2 monica-${MONICA_VERSION}.tar.bz2.asc; \
     \
-    cp /var/www/html/.env.example /var/www/html/.env; \
-    chown -R www-data:www-data /var/www/html; \
-    \
-    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false $fetchDeps; \
-    rm -rf /var/lib/apt/lists/*
+    apk del .fetch-deps
 
-COPY --chown=www-data:www-data env.production .env
-COPY entrypoint.sh \
-    queue.sh \
-    cron.sh \
-    /usr/local/bin/
+COPY --chown=monica:monica env.production .env
+USER monica
 
 ENTRYPOINT ["entrypoint.sh"]
-CMD ["apache2-foreground"]
+CMD ["php-fpm"]

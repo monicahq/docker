@@ -10,7 +10,7 @@ on:
 
 
 env:
-  bashbrew-version: 0.1.13
+  bashbrew-version: 0.1.14
 
 jobs:
   build:
@@ -21,65 +21,69 @@ jobs:
       matrix:
         variant: [apache, fpm, fpm-alpine]
         arch: [amd64, i386]
-        release: [4, 5]
+        release: [6]
         include:
-          - release: 4
-            php-version: 8.2
-          - release: 5
-            php-version: 8.3
+          - release: 6
+            php-version: 8.5
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/checkout@v4
-      with:
-        repository: docker-library/official-images
-        path: official-images
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-    - name: Fix image
-      if: matrix.arch == 'i386'
-      run: |
-        sed -i -e 's/FROM php/FROM i386\/php/g' "${{ matrix.release }}/${{ matrix.variant }}/Dockerfile"
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: docker-library/official-images
+          path: official-images
 
-    - name: Update base image
-      run: |
-        docker pull ${{ env.prefix }}php:${{ matrix.php-version }}-${{ matrix.variant }}
-      env:
-        prefix: ${{ (matrix.arch == 'i386') && 'i386/' || '' }}
+      - name: Fix image
+        if: matrix.arch == 'i386'
+        run: |
+          sed -i -e 's/FROM php/FROM i386\/php/g' "${{ matrix.release }}/${{ matrix.variant }}/Dockerfile"
 
-    - name: Build image ${{ matrix.release }}-${{ matrix.variant }} ${{ matrix.arch }}
-      run: |
-        docker build ${{ matrix.release }}/${{ matrix.variant }} -t monica:${{ matrix.release }}-${{ matrix.variant }}
-        docker images
+      - name: Update base image
+        run: |
+          docker pull ${{ env.prefix }}php:${{ matrix.php-version }}-${{ matrix.variant }}
+        env:
+          prefix: ${{ (matrix.arch == 'i386') && 'i386/' || '' }}
 
-    - name: Test image ${{ matrix.release }}-${{ matrix.variant }} ${{ matrix.arch }}
-      if: matrix.arch != 'i386' || matrix.variant != 'apache'
-      run: |
-        official-images/test/run.sh monica:${{ matrix.release }}-${{ matrix.variant }}
+      - name: Build image ${{ matrix.release }}-${{ matrix.variant }} ${{ matrix.arch }}
+        run: |
+          docker buildx build ${{ matrix.release }}/${{ matrix.variant }} -t monica:${{ matrix.release }}-${{ matrix.variant }}
+          docker images
 
-    - name: Publish package
-      if: github.ref == 'refs/heads/main' && matrix.arch != 'i386'
-      run: |
-        echo "$password" | docker login ghcr.io -u $username --password-stdin
-        docker tag monica:${{ matrix.release }}-${{ matrix.variant }} ghcr.io/monicahq/monica-dev:${{ matrix.release }}-${{ matrix.variant }}
-        docker push ghcr.io/monicahq/monica-dev:${{ matrix.release }}-${{ matrix.variant }}
-      env:
-        username: ${{ secrets.CR_USER }}
-        password: ${{ secrets.CR_PAT }}
+      - name: Test image ${{ matrix.release }}-${{ matrix.variant }} ${{ matrix.arch }}
+        if: matrix.arch != 'i386' || matrix.variant != 'apache'
+        run: |
+          official-images/test/run.sh monica:${{ matrix.release }}-${{ matrix.variant }}
+
+      - name: Publish package
+        if: github.ref == 'refs/heads/main' && matrix.arch != 'i386'
+        run: |
+          echo "$password" | docker login ghcr.io -u $username --password-stdin
+          docker tag monica:${{ matrix.release }}-${{ matrix.variant }} ghcr.io/monicahq/monica-dev:${{ matrix.release }}-${{ matrix.variant }}
+          docker push ghcr.io/monicahq/monica-dev:${{ matrix.release }}-${{ matrix.variant }}
+        env:
+          username: ${{ secrets.CR_USER }}
+          password: ${{ secrets.CR_PAT }}
 
   test:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
-    - name: Test update script
-      run: |
-        hash_before=$(git write-tree)
-        ./update.sh
-        bash -c "[[ $hash_before = $(git add -A && git write-tree) ]]"
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-    - name: Install bashbrew
-      run: |
-        curl -fsSL -o bashbrew https://github.com/docker-library/bashbrew/releases/download/v${{ env.bashbrew-version }}/bashbrew-amd64
-        chmod +x "bashbrew"
-    - name: Run stackbrew
-      run: |
-        ./generate-stackbrew-library.sh
+      - name: Test update script
+        run: |
+          hash_before=$(git write-tree)
+          ./update.sh
+          bash -c "[[ $hash_before = $(git add -A && git write-tree) ]]"
+
+      - name: Install bashbrew
+        run: |
+          curl -fsSL -o bashbrew https://github.com/docker-library/bashbrew/releases/download/v${{ env.bashbrew-version }}/bashbrew-amd64
+          chmod +x "bashbrew"
+
+      - name: Run stackbrew
+        run: |
+          ./generate-stackbrew-library.sh

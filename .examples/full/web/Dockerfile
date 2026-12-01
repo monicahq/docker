@@ -1,4 +1,4 @@
-FROM monica:fpm-alpine AS monica
+FROM monica:6.0-fpm-alpine AS monica
 
 FROM nginx:alpine
 

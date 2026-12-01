@@ -18,8 +18,6 @@
 #- QUEUE_CONNECTION=redis
 #
 
-version: "3.9"
-
 services:
   app: &app
     build: ./app
@@ -33,7 +31,7 @@ services:
       - redis
 
   db:
-    image: mariadb:11
+    image: mariadb:12
     environment:
       - MYSQL_RANDOM_ROOT_PASSWORD=true
       - MYSQL_DATABASE=monica
@@ -42,6 +40,13 @@ services:
     volumes:
       - mysqldata:/var/lib/mysql
     restart: always
+    healthcheck:
+      # The application waits for this, so it starts against a database that answers rather than
+      # against one that has only been created. healthcheck.sh is what the image ships for it.
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   redis:
     image: redis:alpine

@@ -6,19 +6,35 @@ RUN set -ex; \
         echo RemoteIPTrustedProxy 10.0.0.0/8; \
         echo RemoteIPTrustedProxy 172.16.0.0/12; \
         echo RemoteIPTrustedProxy 192.168.0.0/16; \
-    } > $APACHE_CONFDIR/conf-available/remoteip.conf; \
+    } > ${APACHE_CONFDIR}/conf-available/remoteip.conf; \
     a2enconf remoteip
 
 # set apache config LimitRequestBody
-ENV APACHE_BODY_LIMIT 1073741824
+ENV APACHE_BODY_LIMIT=1073741824
 RUN set -ex; \
     \
     { \
         echo 'LimitRequestBody ${APACHE_BODY_LIMIT}'; \
-    } > $APACHE_CONFDIR/conf-available/apache-limits.conf; \
+    } > ${APACHE_CONFDIR}/conf-available/apache-limits.conf; \
     a2enconf apache-limits
 
 RUN set -ex; \
+    \
     APACHE_DOCUMENT_ROOT=/var/www/html/public; \
-    sed -ri -e "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" $APACHE_CONFDIR/sites-available/*.conf; \
-    sed -ri -e "s!/var/www/!${APACHE_DOCUMENT_ROOT}!g" $APACHE_CONFDIR/apache2.conf $APACHE_CONFDIR/conf-available/*.conf
+    sed -ri -e "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" ${APACHE_CONFDIR}/sites-available/*.conf; \
+    sed -ri -e "s!/var/www/!${APACHE_DOCUMENT_ROOT}!g" ${APACHE_CONFDIR}/apache2.conf ${APACHE_CONFDIR}/conf-available/*.conf
+
+RUN set -ex; \
+    \
+    mkdir --parents \
+        /var/run/apache2 \
+        /var/lock/apache2; \
+    chown --recursive monica:monica \
+        /var/run/apache2 \
+        /var/lock/apache2 \
+        /var/log/apache2
+
+# envvars reads the two below with := , so an environment already carrying them wins. Apache cannot
+# change user once it has started as one, and telling it which user that is keeps it from warning.
+ENV APACHE_RUN_USER=monica
+ENV APACHE_RUN_GROUP=monica

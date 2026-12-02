@@ -33,7 +33,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: docker-library/official-images
+          # repository: docker-library/official-images
+          repository: asbiin/official-images
+          ref: monica-v6.0.0-preview.1
           path: official-images
 
       - name: Fix image

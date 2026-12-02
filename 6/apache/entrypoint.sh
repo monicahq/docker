@@ -12,9 +12,6 @@ supportedSecrets=( "DB_PASSWORD"
                    "AWS_SECRET_ACCESS_KEY"
                    "AWS_KEY"
                    "AWS_SECRET"
-                   "LOCATION_IQ_API_KEY"
-                   "WEATHERAPI_KEY"
-                   "MAPBOX_API_KEY"
                   )
 
 for secret in "${supportedSecrets[@]}"; do

@@ -47,6 +47,7 @@ jobs:
         with:
           context: ${{ matrix.release }}/${{ matrix.variant }}
           platforms: linux/${{ matrix.arch }}
+          tags: monica:${{ matrix.release }}-${{ matrix.variant }}
 
       - name: Test image ${{ matrix.release }}-${{ matrix.variant }} ${{ matrix.arch }}
         if: matrix.arch != 'i386' || matrix.variant != 'apache'

@@ -6,7 +6,6 @@ on:
 env:
   bashbrew-version: 0.1.14
 
-
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -14,11 +13,14 @@ jobs:
     environment: docker-official
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: monica-docker
           persist-credentials: false
-      - uses: actions/checkout@v4
+          
+      - name: Checkout official-images repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: docker-library/official-images
           fetch-depth: 0
@@ -41,7 +43,7 @@ jobs:
         run: |
           remote=upstream
           remoteurl="https://$USER_NAME:$GH_TOKEN@github.com/$USER_NAME/official-images.git"
-          latest="$(curl -fsSL 'https://api.github.com/repos/monicahq/monica/releases/latest' | jq -r '.tag_name' | cut -c 2-)"
+          latest="$(gh api repos/monicahq/monica/releases/latest --jq '.tag_name' | cut -c 2-)"
           branch="monica-v$latest"
           message="Update Monica to v$latest"
 
@@ -63,4 +65,4 @@ jobs:
         env:
           USER_EMAIL: ${{ secrets.USER_EMAIL }}
           USER_NAME: ${{ secrets.USER_NAME }}
-          GH_TOKEN: ${{ secrets.PUSH_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}

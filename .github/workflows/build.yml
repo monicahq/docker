@@ -73,3 +73,5 @@ jobs:
       - name: Run stackbrew
         run: |
           ./generate-stackbrew-library.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

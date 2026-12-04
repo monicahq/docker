@@ -5,10 +5,6 @@ RUN set -ex; \
     \
     apk add --no-cache \
         bash \
-        coreutils \
-        libatomic \
-        libgcc \
-        libstdc++ \
         shadow \
     ; \
     rm -rf /etc/apk/cache/*
@@ -69,20 +65,6 @@ RUN set -ex; \
     apk add --no-network --virtual .monica-phpext-rundeps $runDeps; \
     apk del --no-network .build-deps; \
     rm -rf /etc/apk/cache/*
-
-# Development mounts the checkout over the application, so the container writes vendor,
-# node_modules, storage and .env into it. Matching the identifiers of the user outside leaves
-# those files theirs. A group already carrying the identifier is left as it is, since all the
-# user needs is to belong to it.
-ARG UID=1000
-ARG GID=1000
-RUN set -ex; \
-    \
-    addgroup -g "${GID}" monica; \
-    adduser -u "${UID}" -G monica -h /home/monica -D monica; \
-    mkdir -p /var/www/html; \
-    chown monica:monica /var/www/html;
-ENV HOME=/home/monica
 
 %%EXTRA_INSTALL%%
 

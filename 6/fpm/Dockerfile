@@ -84,10 +84,7 @@ RUN set -ex; \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
     rm -rf /var/lib/apt/lists/*
 
-# Development mounts the checkout over the application, so the container writes vendor,
-# node_modules, storage and .env into it. Matching the identifiers of the user outside leaves
-# those files theirs. A group already carrying the identifier is left as it is, since all the
-# user needs is to belong to it.
+# Create local user
 ARG UID=1000
 ARG GID=1000
 RUN set -ex; \
@@ -103,7 +100,7 @@ RUN set -ex; \
     \
     mkdir -p /var/spool/cron/crontabs; \
     rm -f /var/spool/cron/crontabs/root; \
-    echo '* * * * * php /var/www/html/artisan schedule:run -v' > /var/spool/cron/crontabs/www-data
+    echo '* * * * * php /var/www/html/artisan schedule:run -v' > /var/spool/cron/crontabs/monica
 
 # Opcache
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="0" \

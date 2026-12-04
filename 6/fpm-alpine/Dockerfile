@@ -13,10 +13,6 @@ RUN set -ex; \
     \
     apk add --no-cache \
         bash \
-        coreutils \
-        libatomic \
-        libgcc \
-        libstdc++ \
         shadow \
     ; \
     rm -rf /etc/apk/cache/*
@@ -78,16 +74,13 @@ RUN set -ex; \
     apk del --no-network .build-deps; \
     rm -rf /etc/apk/cache/*
 
-# Development mounts the checkout over the application, so the container writes vendor,
-# node_modules, storage and .env into it. Matching the identifiers of the user outside leaves
-# those files theirs. A group already carrying the identifier is left as it is, since all the
-# user needs is to belong to it.
+# Create local user
 ARG UID=1000
 ARG GID=1000
 RUN set -ex; \
     \
-    addgroup -g "${GID}" monica; \
-    adduser -u "${UID}" -G monica -h /home/monica -D monica; \
+    groupadd --gid "${GID}" monica; \
+    useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
     mkdir -p /var/www/html; \
     chown monica:monica /var/www/html;
 ENV HOME=/home/monica
@@ -97,7 +90,7 @@ RUN set -ex; \
     \
     mkdir -p /var/spool/cron/crontabs; \
     rm -f /var/spool/cron/crontabs/root; \
-    echo '* * * * * php /var/www/html/artisan schedule:run -v' > /var/spool/cron/crontabs/www-data
+    echo '* * * * * php /var/www/html/artisan schedule:run -v' > /var/spool/cron/crontabs/monica
 
 # Opcache
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="0" \

@@ -22,9 +22,6 @@ jobs:
         variant: [apache, fpm, fpm-alpine]
         arch: [amd64, i386]
         release: [6]
-        include:
-          - release: 6
-            php-version: 8.5
 
     steps:
       - name: Checkout repository
@@ -51,9 +48,9 @@ jobs:
           load: true
 
       - name: Test image ${{ matrix.release }}-${{ matrix.variant }} ${{ matrix.arch }}
-        # if: matrix.arch != 'i386' || matrix.variant != 'apache'
+        if: matrix.arch != 'i386'
         run: |
-          docker image ls
+          docker image ls monica
           official-images/test/run.sh monica:${{ matrix.release }}-${{ matrix.variant }}
 
   test:

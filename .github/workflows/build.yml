@@ -52,7 +52,7 @@ jobs:
       - name: Test image ${{ matrix.release }}-${{ matrix.variant }} ${{ matrix.arch }}
         # if: matrix.arch != 'i386' || matrix.variant != 'apache'
         run: |
-          docker image ls monica
+          docker image ls
           official-images/test/run.sh monica:${{ matrix.release }}-${{ matrix.variant }}
 
   test:

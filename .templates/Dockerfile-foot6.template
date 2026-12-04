@@ -1,0 +1,5 @@
+COPY --chown=monica:monica env.production .env
+USER monica
+
+ENTRYPOINT ["entrypoint.sh"]
+CMD ["%%CMD%%"]

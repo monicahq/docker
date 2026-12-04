@@ -2,8 +2,7 @@
 set -ex
 
 releases=(
-    4
-    5
+    6
 )
 
 variants=(
@@ -13,9 +12,7 @@ variants=(
 )
 
 declare -A php_version=(
-    [default]='8.2'
-    [5]='8.2'
-    [4]='8.1'
+    [default]='8.5'
 )
 
 nocache="--no-cache"
@@ -31,7 +28,7 @@ for release in ${releases[@]}; do
 	for variant in ${variants[@]}; do
 	    php=${php_version[$release]-${php_version[default]}}
 		docker pull php:$php-$variant
-		docker build $nocache -t monica:$release-$variant $release/$variant
+		docker buildx build $nocache -t monica:$release-$variant $release/$variant
 	done
 done
 

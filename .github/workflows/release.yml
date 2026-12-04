@@ -3,14 +3,18 @@ name: Release update
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
-
     environment: monicahq-docker
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -23,7 +27,7 @@ jobs:
         run: |
           remote=upstream
           remoteurl="https://$USER_NAME:$GH_TOKEN@github.com/monicahq/docker.git"
-          latest="$(curl -fsSL 'https://api.github.com/repos/monicahq/monica/releases/latest' | jq -r '.tag_name' | cut -c 2-)"
+          latest="$(gh api repos/monicahq/monica/releases/latest --jq '.tag_name' | cut -c 2-)"
           branch="release-v$latest"
           message="Update to v$latest"
 
@@ -38,7 +42,7 @@ jobs:
             git remote remove $remote || true
             git remote add -f $remote "$remoteurl" || true
             git push --set-upstream $remote $branch
-            gh pr create --title "$message" --body "Update Monica to [v$latest](https://github.com/monicahq/monica/releases/tag/v$latest)."
+            gh pr create --repo monicahq/docker --title "$message" --body "Update Monica to [v$latest](https://github.com/monicahq/monica/releases/tag/v$latest)."
           else
             echo "Already up to date"
           fi

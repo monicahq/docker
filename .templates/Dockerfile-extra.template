@@ -1,9 +1,20 @@
+# Create local user
+ARG UID=1000
+ARG GID=1000
+RUN set -ex; \
+    \
+    groupadd --gid "${GID}" monica; \
+    useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
+    mkdir -p /var/www/html; \
+    chown monica:monica /var/www/html;
+ENV HOME=/home/monica
+
 # Set crontab for schedules
 RUN set -ex; \
     \
     mkdir -p /var/spool/cron/crontabs; \
     rm -f /var/spool/cron/crontabs/root; \
-    echo '* * * * * php /var/www/html/artisan schedule:run -v' > /var/spool/cron/crontabs/www-data
+    echo '* * * * * php /var/www/html/artisan schedule:run -v' > /var/spool/cron/crontabs/monica
 
 # Opcache
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="0" \
@@ -15,7 +26,6 @@ ENV PHP_MEMORY_LIMIT="512M" \
     PHP_UPLOAD_LIMIT="512M"
 RUN set -ex; \
     \
-    docker-php-ext-enable opcache; \
     { \
         echo '[opcache]'; \
         echo 'opcache.enable=1'; \
@@ -26,21 +36,26 @@ RUN set -ex; \
         echo 'opcache.max_wasted_percentage=${PHP_OPCACHE_MAX_WASTED_PERCENTAGE}'; \
         echo 'opcache.interned_strings_buffer=16'; \
         echo 'opcache.fast_shutdown=1'; \
-    } > $PHP_INI_DIR/conf.d/opcache-recommended.ini; \
+    } > ${PHP_INI_DIR}/conf.d/opcache-recommended.ini; \
     \
-    echo 'apc.enable_cli=1' >> $PHP_INI_DIR/conf.d/docker-php-ext-apcu.ini; \
+    echo 'apc.enable_cli=1' >> ${PHP_INI_DIR}/conf.d/docker-php-ext-apcu.ini; \
     \
     { \
         echo 'memory_limit=${PHP_MEMORY_LIMIT}'; \
         echo 'upload_max_filesize=${PHP_UPLOAD_LIMIT}'; \
         echo 'post_max_size=${PHP_UPLOAD_LIMIT}'; \
-    } > $PHP_INI_DIR/conf.d/limits.ini;
+    } > ${PHP_INI_DIR}/conf.d/limits.ini;
 
 %%APACHE_DOCUMENT%%
+
+COPY entrypoint.sh \
+    queue.sh \
+    cron.sh \
+    /usr/local/bin/
 
 WORKDIR /var/www/html
 
 # Define Monica version
-ENV MONICA_VERSION %%VERSION%%
+ENV MONICA_VERSION=%%VERSION%%
 LABEL org.opencontainers.image.revision="%%COMMIT%%" \
       org.opencontainers.image.version="%%VERSION%%"

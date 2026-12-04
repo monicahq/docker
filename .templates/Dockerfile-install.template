@@ -8,9 +8,7 @@
     gpg --batch --verify monica-${MONICA_VERSION}.tar.bz2.asc monica-${MONICA_VERSION}.tar.bz2; \
     \
     tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1; \
+    chown --recursive monica:monica /var/www/html; \
     \
     gpgconf --kill all; \
-    rm -rf "$GNUPGHOME" monica-${MONICA_VERSION}.tar.bz2 monica-${MONICA_VERSION}.tar.bz2.asc; \
-    \
-    cp /var/www/html/.env.example /var/www/html/.env; \
-    chown -R www-data:www-data /var/www/html;
+    rm -rf "$GNUPGHOME" monica-${MONICA_VERSION}.tar.bz2 monica-${MONICA_VERSION}.tar.bz2.asc;

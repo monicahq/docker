@@ -9,8 +9,7 @@ _template() {
 }
 
 releases=(
-    4
-    5
+    6
 )
 
 variants=(
@@ -20,9 +19,8 @@ variants=(
 )
 
 declare -A php_version=(
-    [default]='8.3'
-    [5]='8.3'
-    [4]='8.2'
+    [default]='8.5'
+    [6]='8.5'
 )
 
 declare -A cmd=(

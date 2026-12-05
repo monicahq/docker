@@ -132,9 +132,9 @@ COPY entrypoint.sh \
 WORKDIR /var/www/html
 
 # Define Monica version
-ENV MONICA_VERSION=v6.0.0-preview.1
-LABEL org.opencontainers.image.revision="0f2f7d85ca9dd515a7fb4fb59803ec41283fb7e4" \
-      org.opencontainers.image.version="v6.0.0-preview.1"
+ENV MONICA_VERSION=v6.0.0-preview.2
+LABEL org.opencontainers.image.revision="1ee9cabc506de8192280ed9bd4e738955c49aa8f" \
+      org.opencontainers.image.version="v6.0.0-preview.2"
 
 RUN set -ex; \
     \

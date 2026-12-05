@@ -62,7 +62,7 @@ latest="$(gh api repos/monicahq/monica/releases/latest --jq '.tag_name' | cut -c
 
 # releases=( */ )
 # releases=( "${releases[@]%/}" )
-releases=( 6 )
+releases=( 4 6 )
 
 for release in "${releases[@]}"; do
 
@@ -73,7 +73,7 @@ for release in "${releases[@]}"; do
 
 	for variant in "${variants[@]}"; do
 		commit="$(dockerfileCommit "$variant")"
-		fullversion="$(cat "$variant/Dockerfile" | grep -iF "ENV MONICA_VERSION" | sed -E "s@ENV MONICA_VERSION v([0-9.]+)@\1@")"
+		fullversion="$(cat "$variant/Dockerfile" | grep -iF "ENV MONICA_VERSION" | sed -E "s@ENV MONICA_VERSION=v([0-9.]+)@\1@")"
 
 		versionAliases=( "$fullversion" "${fullversion%.*}" "${fullversion%.*.*}" )
 		if [ "$fullversion" = "$latest" ]; then

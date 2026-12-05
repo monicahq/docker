@@ -85,7 +85,6 @@ RUN set -ex; \
     groupadd --gid "${GID}" monica; \
     useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
     mkdir -p /var/www/html; \
-    chown monica:monica /var/www/html;
     chown monica:monica /var/www/html; \
     \
     rm -rf /etc/apk/cache/*

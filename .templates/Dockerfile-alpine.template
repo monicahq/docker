@@ -70,7 +70,7 @@ ARG UID=1000
 ARG GID=1000
 RUN set -ex; \
     \
-    apk add --no-cache \
+    apk add --no-cache --virtual .create-user-deps \
         shadow \
     ; \
     \
@@ -79,6 +79,7 @@ RUN set -ex; \
     mkdir -p /var/www/html; \
     chown monica:monica /var/www/html; \
     \
+    apk del --no-network .create-user-deps; \
     rm -rf /etc/apk/cache/*
 
 %%EXTRA_INSTALL%%

@@ -5,7 +5,6 @@ RUN set -ex; \
     \
     apk add --no-cache \
         bash \
-        shadow \
     ; \
     rm -rf /etc/apk/cache/*
 
@@ -64,6 +63,23 @@ RUN set -ex; \
     )"; \
     apk add --no-network --virtual .monica-phpext-rundeps $runDeps; \
     apk del --no-network .build-deps; \
+    rm -rf /etc/apk/cache/*
+
+# Create local user
+ARG UID=1000
+ARG GID=1000
+RUN set -ex; \
+    \
+    apk add --no-cache \
+        shadow \
+    ; \
+    \
+    groupadd --gid "${GID}" monica; \
+    useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
+    mkdir -p /var/www/html; \
+    chown monica:monica /var/www/html;
+    chown monica:monica /var/www/html; \
+    \
     rm -rf /etc/apk/cache/*
 
 %%EXTRA_INSTALL%%

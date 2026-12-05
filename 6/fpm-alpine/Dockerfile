@@ -13,7 +13,6 @@ RUN set -ex; \
     \
     apk add --no-cache \
         bash \
-        shadow \
     ; \
     rm -rf /etc/apk/cache/*
 
@@ -79,18 +78,19 @@ ARG UID=1000
 ARG GID=1000
 RUN set -ex; \
     \
+    apk add --no-cache \
+        shadow \
+    ; \
+    \
     groupadd --gid "${GID}" monica; \
     useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
     mkdir -p /var/www/html; \
     chown monica:monica /var/www/html;
-ENV HOME=/home/monica
-
-# Set crontab for schedules
-RUN set -ex; \
+    chown monica:monica /var/www/html; \
     \
-    mkdir -p /var/spool/cron/crontabs; \
-    rm -f /var/spool/cron/crontabs/root; \
-    echo '* * * * * php /var/www/html/artisan schedule:run -v' > /var/spool/cron/crontabs/monica
+    rm -rf /etc/apk/cache/*
+
+ENV HOME=/home/monica
 
 # Opcache
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="0" \

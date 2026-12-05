@@ -6,7 +6,6 @@ RUN set -ex; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         bash \
-        busybox-static \
     ; \
     rm -rf /var/lib/apt/lists/*
 
@@ -75,6 +74,16 @@ RUN set -ex; \
     \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
     rm -rf /var/lib/apt/lists/*
+
+# Create local user
+ARG UID=1000
+ARG GID=1000
+RUN set -ex; \
+    \
+    groupadd --gid "${GID}" monica; \
+    useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
+    mkdir -p /var/www/html; \
+    chown monica:monica /var/www/html;
 
 %%EXTRA_INSTALL%%
 

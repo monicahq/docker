@@ -75,7 +75,12 @@ for release in "${releases[@]}"; do
 		commit="$(dockerfileCommit "$variant")"
 		fullversion="$(cat "$variant/Dockerfile" | grep -iF "ENV MONICA_VERSION" | sed -E "s@ENV MONICA_VERSION=v([0-9.]+)@\1@")"
 
-		versionAliases=( "$fullversion" "${fullversion%.*}" "${fullversion%.*.*}" )
+		IFS=. read -r major minor patch <<< "${fullversion%%[-+]*}"
+
+		versionAliases=( "$major" "$major.$minor" "$major.$minor.$patch" )
+		if [ "$fullversion" != "$major.$minor.$patch" ]; then
+			versionAliases+=( $fullversion )
+		fi
 		if [ "$fullversion" = "$latest" ]; then
 			versionAliases+=( "latest" )
 		fi
@@ -83,7 +88,7 @@ for release in "${releases[@]}"; do
 		variantAliases=( "${versionAliases[@]/%/-$variant}" )
 		variantAliases=( "${variantAliases[@]//latest-}" )
 
-		if [ "$fullversion" = "$latest" -a "$variant" = "$defaultVariant" ]; then
+		if [ "$variant" = "$defaultVariant" ]; then
 			variantAliases+=( "${versionAliases[@]}" )
 		fi
 

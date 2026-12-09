@@ -32,7 +32,7 @@ jobs:
         with:
           # repository: docker-library/official-images
           repository: asbiin/official-images
-          ref: monica-v6.0.0-preview.1
+          ref: monica-v6.0.0-preview.2
           path: official-images
 
       - name: Set up Docker Buildx

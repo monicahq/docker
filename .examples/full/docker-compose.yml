@@ -32,7 +32,7 @@ services:
       - mysql_password
 
   db:
-    image: mariadb:11
+    image: mariadb:lts
     environment:
       - MYSQL_RANDOM_ROOT_PASSWORD=true
       - MYSQL_DATABASE=monica

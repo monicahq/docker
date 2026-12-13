@@ -137,8 +137,7 @@ RUN set -eux; \
     sed -ri -e "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" ${APACHE_CONFDIR}/sites-available/*.conf; \
     sed -ri -e "s!/var/www/!${APACHE_DOCUMENT_ROOT}!g" ${APACHE_CONFDIR}/apache2.conf ${APACHE_CONFDIR}/conf-available/*.conf
 
-COPY --chmod=755 \
-    entrypoint.sh \
+COPY entrypoint.sh \
     queue.sh \
     cron.sh \
     /usr/local/bin/

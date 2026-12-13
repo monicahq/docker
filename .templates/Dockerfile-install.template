@@ -7,8 +7,10 @@
     gpg --batch --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys "$GPGKEY"; \
     gpg --batch --verify monica-${MONICA_VERSION}.tar.bz2.asc monica-${MONICA_VERSION}.tar.bz2; \
     \
-    tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1; \
-    chown --recursive monica:monica /var/www/html; \
+    tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1 --no-same-owner; \
+    chown --recursive www-data:www-data storage bootstrap/cache; \
+    ln -s $(pwd)/storage/app/public public/storage; \
+    chown www-data:www-data public/storage; \
     \
     gpgconf --kill all; \
     rm -rf "$GNUPGHOME" monica-${MONICA_VERSION}.tar.bz2 monica-${MONICA_VERSION}.tar.bz2.asc;

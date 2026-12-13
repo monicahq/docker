@@ -60,9 +60,8 @@ join() {
 SEARCHFOR="Upgrade available - the latest version is "
 latest="$(gh api repos/monicahq/monica/releases/latest --jq '.tag_name' | cut -c 2-)"
 
-# releases=( */ )
-# releases=( "${releases[@]%/}" )
-releases=( 4 6 )
+releases=( */ )
+releases=( "${releases[@]%/}" )
 
 for release in "${releases[@]}"; do
 
@@ -72,24 +71,43 @@ for release in "${releases[@]}"; do
 	variants=( "${variants[@]%/}" )
 
 	for variant in "${variants[@]}"; do
+
+		base=$(head -n1 $variant/Dockerfile | cut -c6-)
+		base=${base//*$variant}
+
 		commit="$(dockerfileCommit "$variant")"
 		fullversion="$(cat "$variant/Dockerfile" | grep -iF "ENV MONICA_VERSION" | sed -E "s@ENV MONICA_VERSION=v([0-9.]+)@\1@")"
 
 		IFS=. read -r major minor patch <<< "${fullversion%%[-+]*}"
 
-		versionAliases=( "$major" "$major.$minor" "$major.$minor.$patch" )
-		if [ "$fullversion" != "$major.$minor.$patch" ]; then
+		versionAliases=( )
+		if [[ "$fullversion" != "$major.$minor.$patch" ]]; then
 			versionAliases+=( $fullversion )
 		fi
-		if [ "$fullversion" = "$latest" ]; then
+		versionAliases+=( "$major.$minor.$patch" "$major.$minor" "$major" )
+		if [[ "$fullversion" = "$latest" ]]; then
 			versionAliases+=( "latest" )
 		fi
 
 		variantAliases=( "${versionAliases[@]/%/-$variant}" )
 		variantAliases=( "${variantAliases[@]//latest-}" )
 
-		if [ "$variant" = "$defaultVariant" ]; then
+		if [[ "$fullversion" = "$latest" && "$variant" = "$defaultVariant" ]]; then
 			variantAliases+=( "${versionAliases[@]}" )
+		fi
+
+
+		if [[ -n "$base" ]]; then
+			# for each variantAliases, preprend a new entry, just before the current one, with the base appended, if the alias ends with the variant
+			variantAliases2=( "${variantAliases[@]}" )
+			j=0
+			for i in "${!variantAliases2[@]}"; do
+				if [[ "${variantAliases2[$i]}" == *-"$variant" ]]; then
+					variantAliases=( "${variantAliases[@]:0:$j}" "${variantAliases2[$i]}$base" "${variantAliases[@]:$j}" )
+					j=$((j+1))
+				fi
+				j=$((j+1))
+			done
 		fi
 
 		variantParent="$(awk 'toupper($1) == "FROM" { print $2 }' "$variant/Dockerfile")"

@@ -23,13 +23,13 @@ for secret in "${supportedSecrets[@]}"; do
     fi
 done
 
-if expr "$1" : "apache" 1>/dev/null || [[ "$1" = "php-fpm" ]]; then
+if [[ "$1" =~ "apache" || "$1" = "php-fpm" ]]; then
 
     # Ensure storage directories are present
     mkdir -p storage/{logs,app/public,framework/views,framework/cache,framework/sessions}
 
     if [[ "${DB_CONNECTION:-sqlite}" == "sqlite" ]]; then
-        database_path="${DB_DATABASE:-database/database.sqlite}"
+        database_path="${DB_DATABASE:-storage/database.sqlite}"
         if [[ ! -f "$database_path" ]]; then
             echo "Creating sqlite database at ${database_path} — make sure it will be saved in a persistent volume."
             touch "$database_path"
@@ -57,13 +57,23 @@ if expr "$1" : "apache" 1>/dev/null || [[ "$1" = "php-fpm" ]]; then
         sleep 2
     done
 
-    # The database step comes first, against the order the command itself runs the two in. Caching the
-    # configuration is refused while the cache table is missing, and on a database nobody has migrated
-    # yet, that table only appears once the migrations have run.
-    php artisan monica:setup --deploy --force -vvv
-    php artisan monica:setup --build --force -vvv
-    php artisan db:seed --force -vvv
+    # Run the Monica setup command to initialize the application.
+    php artisan monica:setup --force -vvv
 
+    # compare content of .monica_version file with config/.version file
+    VERSION_FILE="storage/.monica_version"
+    if [[ -f "$VERSION_FILE" ]]; then
+        monica_version=$(< "$VERSION_FILE")
+    else
+        monica_version=""
+    fi
+
+    config_version=$(< config/.version)
+    if [[ "$monica_version" != "$config_version" ]]; then
+        php artisan db:seed --force -vvv
+    fi
+
+    cp -f config/.version "$VERSION_FILE"
 fi
 
 exec "$@"

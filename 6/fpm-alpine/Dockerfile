@@ -1,4 +1,4 @@
-FROM php:8.5-fpm-alpine
+FROM php:8.5-fpm-alpine3.25
 
 # opencontainers annotations https://github.com/opencontainers/image-spec/blob/master/annotations.md
 LABEL org.opencontainers.image.authors="Alexis Saettler <alexis@saettler.org>" \
@@ -9,19 +9,17 @@ LABEL org.opencontainers.image.authors="Alexis Saettler <alexis@saettler.org>" \
       org.opencontainers.image.vendor="Monica"
 
 # entrypoint.sh dependencies
-RUN set -ex; \
+RUN set -eux; \
     \
     apk add --no-cache \
         bash \
-    ; \
-    rm -rf /etc/apk/cache/*
+    ;
 
 # Install required PHP extensions
-RUN set -ex; \
+RUN set -eux; \
     \
     apk add --no-cache --virtual .build-deps \
         $PHPIZE_DEPS \
-        autoconf \
         freetype-dev \
         gmp-dev \
         icu-dev \
@@ -29,11 +27,13 @@ RUN set -ex; \
         libpng-dev \
         libpq-dev \
         libmemcached-dev \
+        libtool \
         libwebp-dev \
         libxml2-dev \
         libzip-dev \
         lz4-dev \
         postgresql-dev \
+        unzip \
     ; \
     \
     docker-php-ext-configure intl; \
@@ -50,18 +50,21 @@ RUN set -ex; \
         soap \
         zip \
     ; \
-# pecl will claim success even if one install fails, so we need to perform each install separately
-    pecl install APCu-5.1.28; \
-    pecl install memcached-3.4.0; \
-    pecl install --configureoptions 'enable-redis-zstd="yes" enable-redis-lz4="yes"' \
-        redis-6.3.0; \
+	curl -fsSL https://github.com/php/pie/releases/download/1.6.4/pie.phar -o /tmp/pie.phar; \
+	echo '16e87b4e3870dc3045690afaf0b6833dab4af23b418cebd121aedb96ffe1946d /tmp/pie.phar' | sha256sum -c -; \
     \
+    php /tmp/pie.phar install --no-cache \
+        apcu/apcu:5.1.28 \
+        php-memcached/php-memcached:3.4.0 \
+        phpredis/phpredis:6.3.0 \
+        --enable-redis-zstd --enable-redis-lz4 --with-liblz4=/usr \
+    ; \
+    rm -f /tmp/pie.phar; \
     docker-php-ext-enable \
         apcu \
         memcached \
         redis \
     ; \
-    rm -r /tmp/pear; \
     \
     runDeps="$( \
         scanelf --needed --nobanner --format '%n#p' --recursive /usr/local/lib/php/extensions \
@@ -70,25 +73,7 @@ RUN set -ex; \
             | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
     )"; \
     apk add --no-network --virtual .monica-phpext-rundeps $runDeps; \
-    apk del --no-network .build-deps; \
-    rm -rf /etc/apk/cache/*
-
-# Create local user
-ARG UID=1000
-ARG GID=1000
-RUN set -ex; \
-    \
-    apk add --no-cache --virtual .create-user-deps \
-        shadow \
-    ; \
-    \
-    groupadd --gid "${GID}" monica; \
-    useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
-    mkdir -p /var/www/html; \
-    chown monica:monica /var/www/html; \
-    \
-    apk del --no-network .create-user-deps; \
-    rm -rf /etc/apk/cache/*
+    apk del --no-network .build-deps
 
 ENV HOME=/home/monica
 
@@ -100,7 +85,7 @@ ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="0" \
 # Limits
 ENV PHP_MEMORY_LIMIT="512M" \
     PHP_UPLOAD_LIMIT="512M"
-RUN set -ex; \
+RUN set -eux; \
     \
     { \
         echo '[opcache]'; \
@@ -124,10 +109,13 @@ RUN set -ex; \
 
 
 
-COPY entrypoint.sh \
+COPY --chmod=755 \
+    entrypoint.sh \
     queue.sh \
     cron.sh \
     /usr/local/bin/
+COPY --chown=www-data:www-data \
+    env.production .env
 
 WORKDIR /var/www/html
 
@@ -136,7 +124,7 @@ ENV MONICA_VERSION=v6.0.0-preview.2
 LABEL org.opencontainers.image.revision="1ee9cabc506de8192280ed9bd4e738955c49aa8f" \
       org.opencontainers.image.version="v6.0.0-preview.2"
 
-RUN set -ex; \
+RUN set -eux; \
     \
     apk add --no-cache --virtual .fetch-deps \
         bzip2 \
@@ -152,16 +140,17 @@ RUN set -ex; \
     gpg --batch --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys "$GPGKEY"; \
     gpg --batch --verify monica-${MONICA_VERSION}.tar.bz2.asc monica-${MONICA_VERSION}.tar.bz2; \
     \
-    tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1; \
-    chown --recursive monica:monica /var/www/html; \
+    tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1 --no-same-owner; \
+    chown --recursive www-data:www-data storage bootstrap/cache; \
+    ln -s $(pwd)/storage/app/public public/storage; \
+    chown www-data:www-data public/storage; \
     \
     gpgconf --kill all; \
     rm -rf "$GNUPGHOME" monica-${MONICA_VERSION}.tar.bz2 monica-${MONICA_VERSION}.tar.bz2.asc; \
     \
-    apk del .fetch-deps
+    apk del --no-network .fetch-deps
 
-COPY --chown=monica:monica env.production .env
-USER monica
+USER www-data
 
 ENTRYPOINT ["entrypoint.sh"]
 CMD ["php-fpm"]

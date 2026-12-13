@@ -1,4 +1,4 @@
-FROM php:8.5-fpm
+FROM php:8.5-fpm-trixie
 
 # opencontainers annotations https://github.com/opencontainers/image-spec/blob/master/annotations.md
 LABEL org.opencontainers.image.authors="Alexis Saettler <alexis@saettler.org>" \
@@ -8,17 +8,9 @@ LABEL org.opencontainers.image.authors="Alexis Saettler <alexis@saettler.org>" \
       org.opencontainers.image.source="https://github.com/monicahq/docker" \
       org.opencontainers.image.vendor="Monica"
 
-# entrypoint.sh dependencies
-RUN set -ex; \
-    \
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
-        bash \
-    ; \
-    rm -rf /var/lib/apt/lists/*
-
 # Install required PHP extensions
-RUN set -ex; \
+RUN set -eux; \
+    export DEBIAN_FRONTEND="noninteractive"; \
     \
     savedAptMark="$(apt-mark showmanual)"; \
     \
@@ -34,9 +26,11 @@ RUN set -ex; \
         libpng-dev \
         libpq-dev \
         libssl-dev \
+        libtool \
         libwebp-dev \
         libxml2-dev \
         libzip-dev \
+        unzip \
     ; \
     \
     debMultiarch="$(dpkg-architecture --query DEB_BUILD_MULTIARCH)"; \
@@ -55,43 +49,35 @@ RUN set -ex; \
         soap \
         zip \
     ; \
+	curl -fsSL https://github.com/php/pie/releases/download/1.6.4/pie.phar -o /tmp/pie.phar; \
+	echo '16e87b4e3870dc3045690afaf0b6833dab4af23b418cebd121aedb96ffe1946d /tmp/pie.phar' | sha256sum -c -; \
     \
-# pecl will claim success even if one install fails, so we need to perform each install separately
-    pecl install APCu-5.1.28; \
-    pecl install memcached-3.4.0; \
-    pecl install --configureoptions 'enable-redis-zstd="yes" enable-redis-lz4="yes"' \
-        redis-6.3.0; \
-    \
+    php /tmp/pie.phar install --no-cache \
+        apcu/apcu:5.1.28 \
+        php-memcached/php-memcached:3.4.0 \
+        phpredis/phpredis:6.3.0 \
+        --enable-redis-zstd --enable-redis-lz4 --with-liblz4=/usr \
+    ; \
+    rm -f /tmp/pie.phar; \
     docker-php-ext-enable \
         apcu \
         memcached \
         redis \
     ; \
-    rm -r /tmp/pear; \
     \
 # reset apt-mark's "manual" list so that "purge --auto-remove" will remove all build dependencies
     apt-mark auto '.*' > /dev/null; \
     apt-mark manual $savedAptMark; \
     ldd "$(php -r 'echo ini_get("extension_dir");')"/*.so \
-        | awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); print so }' \
+		| awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); printf "*%s\n", so }' \
         | sort -u \
-        | xargs -r dpkg-query -S \
+        | xargs -r dpkg-query --search \
         | cut -d: -f1 \
         | sort -u \
         | xargs -rt apt-mark manual; \
     \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
     rm -rf /var/lib/apt/lists/*
-
-# Create local user
-ARG UID=1000
-ARG GID=1000
-RUN set -ex; \
-    \
-    groupadd --gid "${GID}" monica; \
-    useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
-    mkdir -p /var/www/html; \
-    chown monica:monica /var/www/html;
 
 ENV HOME=/home/monica
 
@@ -103,7 +89,7 @@ ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="0" \
 # Limits
 ENV PHP_MEMORY_LIMIT="512M" \
     PHP_UPLOAD_LIMIT="512M"
-RUN set -ex; \
+RUN set -eux; \
     \
     { \
         echo '[opcache]'; \
@@ -127,10 +113,13 @@ RUN set -ex; \
 
 
 
-COPY entrypoint.sh \
+COPY --chmod=755 \
+    entrypoint.sh \
     queue.sh \
     cron.sh \
     /usr/local/bin/
+COPY --chown=www-data:www-data \
+    env.production .env
 
 WORKDIR /var/www/html
 
@@ -139,7 +128,7 @@ ENV MONICA_VERSION=v6.0.0-preview.2
 LABEL org.opencontainers.image.revision="1ee9cabc506de8192280ed9bd4e738955c49aa8f" \
       org.opencontainers.image.version="v6.0.0-preview.2"
 
-RUN set -ex; \
+RUN set -eux; \
     \
     fetchDeps=" \
         gnupg \
@@ -157,8 +146,10 @@ RUN set -ex; \
     gpg --batch --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys "$GPGKEY"; \
     gpg --batch --verify monica-${MONICA_VERSION}.tar.bz2.asc monica-${MONICA_VERSION}.tar.bz2; \
     \
-    tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1; \
-    chown --recursive monica:monica /var/www/html; \
+    tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1 --no-same-owner; \
+    chown --recursive www-data:www-data storage bootstrap/cache; \
+    ln -s $(pwd)/storage/app/public public/storage; \
+    chown www-data:www-data public/storage; \
     \
     gpgconf --kill all; \
     rm -rf "$GNUPGHOME" monica-${MONICA_VERSION}.tar.bz2 monica-${MONICA_VERSION}.tar.bz2.asc; \
@@ -166,8 +157,7 @@ RUN set -ex; \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false $fetchDeps; \
     rm -rf /var/lib/apt/lists/*
 
-COPY --chown=monica:monica env.production .env
-USER monica
+USER www-data
 
 ENTRYPOINT ["entrypoint.sh"]
 CMD ["php-fpm"]

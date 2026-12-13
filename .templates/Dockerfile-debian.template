@@ -1,16 +1,8 @@
 %%HEAD%%
 
-# entrypoint.sh dependencies
-RUN set -ex; \
-    \
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
-        bash \
-    ; \
-    rm -rf /var/lib/apt/lists/*
-
 # Install required PHP extensions
-RUN set -ex; \
+RUN set -eux; \
+    export DEBIAN_FRONTEND="noninteractive"; \
     \
     savedAptMark="$(apt-mark showmanual)"; \
     \
@@ -26,9 +18,11 @@ RUN set -ex; \
         libpng-dev \
         libpq-dev \
         libssl-dev \
+        libtool \
         libwebp-dev \
         libxml2-dev \
         libzip-dev \
+        unzip \
     ; \
     \
     debMultiarch="$(dpkg-architecture --query DEB_BUILD_MULTIARCH)"; \
@@ -47,27 +41,29 @@ RUN set -ex; \
         soap \
         zip \
     ; \
+	curl -fsSL https://github.com/php/pie/releases/download/%%PIE_VERSION%%/pie.phar -o /tmp/pie.phar; \
+	echo '%%PIE_DIGEST%% /tmp/pie.phar' | sha256sum -c -; \
     \
-# pecl will claim success even if one install fails, so we need to perform each install separately
-    pecl install APCu-%%APCU_VERSION%%; \
-    pecl install memcached-%%MEMCACHED_VERSION%%; \
-    pecl install --configureoptions 'enable-redis-zstd="yes" enable-redis-lz4="yes"' \
-        redis-%%REDIS_VERSION%%; \
-    \
+    php /tmp/pie.phar install --no-cache \
+        apcu/apcu:%%APCU_VERSION%% \
+        php-memcached/php-memcached:%%MEMCACHED_VERSION%% \
+        phpredis/phpredis:%%REDIS_VERSION%% \
+        --enable-redis-zstd --enable-redis-lz4 --with-liblz4=/usr \
+    ; \
+    rm -f /tmp/pie.phar; \
     docker-php-ext-enable \
         apcu \
         memcached \
         redis \
     ; \
-    rm -r /tmp/pear; \
     \
 # reset apt-mark's "manual" list so that "purge --auto-remove" will remove all build dependencies
     apt-mark auto '.*' > /dev/null; \
     apt-mark manual $savedAptMark; \
     ldd "$(php -r 'echo ini_get("extension_dir");')"/*.so \
-        | awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); print so }' \
+		| awk '/=>/ { so = $(NF-1); if (index(so, "/usr/local/") == 1) { next }; gsub("^/(usr/)?", "", so); printf "*%s\n", so }' \
         | sort -u \
-        | xargs -r dpkg-query -S \
+        | xargs -r dpkg-query --search \
         | cut -d: -f1 \
         | sort -u \
         | xargs -rt apt-mark manual; \
@@ -75,19 +71,9 @@ RUN set -ex; \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
     rm -rf /var/lib/apt/lists/*
 
-# Create local user
-ARG UID=1000
-ARG GID=1000
-RUN set -ex; \
-    \
-    groupadd --gid "${GID}" monica; \
-    useradd --uid "${UID}" --gid "${GID}" --create-home monica; \
-    mkdir -p /var/www/html; \
-    chown monica:monica /var/www/html;
-
 %%EXTRA_INSTALL%%
 
-RUN set -ex; \
+RUN set -eux; \
     \
     fetchDeps=" \
         gnupg \

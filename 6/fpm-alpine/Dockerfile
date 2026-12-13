@@ -109,8 +109,7 @@ RUN set -eux; \
 
 
 
-COPY --chmod=755 \
-    entrypoint.sh \
+COPY entrypoint.sh \
     queue.sh \
     cron.sh \
     /usr/local/bin/

@@ -23,7 +23,7 @@ for secret in "${supportedSecrets[@]}"; do
     fi
 done
 
-if [[ "$1" =~ "apache" || "$1" = "php-fpm" ]]; then
+if [[ "$1" == apache* || "$1" == php-fpm ]]; then
 
     # Ensure storage directories are present
     mkdir -p storage/{logs,app/public,framework/views,framework/cache,framework/sessions}
@@ -47,9 +47,10 @@ if [[ "$1" =~ "apache" || "$1" = "php-fpm" ]]; then
     # compose waits for the healthcheck of the database before it starts this container. A plain
     # `docker run` does not, so wait here as well rather than fall over on the first query.
     attempt=1
-    until php artisan db:show > /dev/null 2>&1; do
+    until out="$(php artisan db:show 2>&1)"; do
         if [[ "${attempt}" -ge 30 ]]; then
-            echo "The database did not answer after ${attempt} attempts. Giving up."
+            echo "The database did not answer after ${attempt} attempts. Last error:"
+            printf '%s\n' "$out"
             exit 1
         fi
 

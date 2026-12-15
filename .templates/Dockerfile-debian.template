@@ -2,7 +2,6 @@
 
 # Install required PHP extensions
 RUN set -eux; \
-    export DEBIAN_FRONTEND="noninteractive"; \
     \
     savedAptMark="$(apt-mark showmanual)"; \
     \
@@ -42,7 +41,7 @@ RUN set -eux; \
         zip \
     ; \
 	curl -fsSL https://github.com/php/pie/releases/download/%%PIE_VERSION%%/pie.phar -o /tmp/pie.phar; \
-	echo '%%PIE_DIGEST%% /tmp/pie.phar' | sha256sum -c -; \
+	echo '%%PIE_DIGEST%% /tmp/pie.phar' | sha256sum --strict --check -; \
     \
     php /tmp/pie.phar install --no-cache \
         apcu/apcu:%%APCU_VERSION%% \
@@ -69,7 +68,7 @@ RUN set -eux; \
         | xargs -rt apt-mark manual; \
     \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
-    rm -rf /var/lib/apt/lists/*
+    apt-get distclean
 
 %%EXTRA_INSTALL%%
 
@@ -85,6 +84,6 @@ RUN set -eux; \
 %%INSTALL%% \
     \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false $fetchDeps; \
-    rm -rf /var/lib/apt/lists/*
+    apt-get distclean
 
 %%FOOT%%

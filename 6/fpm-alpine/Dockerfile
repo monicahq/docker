@@ -75,8 +75,6 @@ RUN set -eux; \
     apk add --no-network --virtual .monica-phpext-rundeps $runDeps; \
     apk del --no-network .build-deps
 
-ENV HOME=/home/monica
-
 # Opcache
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="0" \
     PHP_OPCACHE_MAX_ACCELERATED_FILES="20000" \
@@ -136,13 +134,12 @@ RUN set -eux; \
     \
     GPGKEY='BDAB0D0D36A00466A2964E85DE15667131EA6018'; \
     export GNUPGHOME="$(mktemp -d)"; \
-    gpg --batch --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys "$GPGKEY"; \
+    gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "$GPGKEY"; \
     gpg --batch --verify monica-${MONICA_VERSION}.tar.bz2.asc monica-${MONICA_VERSION}.tar.bz2; \
     \
     tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1 --no-same-owner; \
     chown --recursive www-data:www-data storage bootstrap/cache; \
     ln -s $(pwd)/storage/app/public public/storage; \
-    chown www-data:www-data public/storage; \
     \
     gpgconf --kill all; \
     rm -rf "$GNUPGHOME" monica-${MONICA_VERSION}.tar.bz2 monica-${MONICA_VERSION}.tar.bz2.asc; \

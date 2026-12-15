@@ -10,7 +10,6 @@ LABEL org.opencontainers.image.authors="Alexis Saettler <alexis@saettler.org>" \
 
 # Install required PHP extensions
 RUN set -eux; \
-    export DEBIAN_FRONTEND="noninteractive"; \
     \
     savedAptMark="$(apt-mark showmanual)"; \
     \
@@ -50,7 +49,7 @@ RUN set -eux; \
         zip \
     ; \
 	curl -fsSL https://github.com/php/pie/releases/download/1.6.4/pie.phar -o /tmp/pie.phar; \
-	echo '16e87b4e3870dc3045690afaf0b6833dab4af23b418cebd121aedb96ffe1946d /tmp/pie.phar' | sha256sum -c -; \
+	echo '16e87b4e3870dc3045690afaf0b6833dab4af23b418cebd121aedb96ffe1946d /tmp/pie.phar' | sha256sum --strict --check -; \
     \
     php /tmp/pie.phar install --no-cache \
         apcu/apcu:5.1.28 \
@@ -77,9 +76,7 @@ RUN set -eux; \
         | xargs -rt apt-mark manual; \
     \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
-    rm -rf /var/lib/apt/lists/*
-
-ENV HOME=/home/monica
+    apt-get distclean
 
 # Opcache
 ENV PHP_OPCACHE_VALIDATE_TIMESTAMPS="0" \
@@ -166,19 +163,18 @@ RUN set -eux; \
     \
     GPGKEY='BDAB0D0D36A00466A2964E85DE15667131EA6018'; \
     export GNUPGHOME="$(mktemp -d)"; \
-    gpg --batch --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys "$GPGKEY"; \
+    gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "$GPGKEY"; \
     gpg --batch --verify monica-${MONICA_VERSION}.tar.bz2.asc monica-${MONICA_VERSION}.tar.bz2; \
     \
     tar -xf monica-${MONICA_VERSION}.tar.bz2 -C /var/www/html --strip-components=1 --no-same-owner; \
     chown --recursive www-data:www-data storage bootstrap/cache; \
     ln -s $(pwd)/storage/app/public public/storage; \
-    chown www-data:www-data public/storage; \
     \
     gpgconf --kill all; \
     rm -rf "$GNUPGHOME" monica-${MONICA_VERSION}.tar.bz2 monica-${MONICA_VERSION}.tar.bz2.asc; \
     \
     apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false $fetchDeps; \
-    rm -rf /var/lib/apt/lists/*
+    apt-get distclean
 
 USER www-data
 

@@ -3,10 +3,6 @@ name: Release update
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
-
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -19,34 +15,50 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Generate GH token
+        id: generate_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Get GitHub App User ID
+        id: get-user-id
+        run: echo "user-id=$(gh api "/users/${{ steps.generate_token.outputs.app-slug }}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+
+      - run: |
+          git config --global user.name '${{ steps.generate_token.outputs.app-slug }}[bot]'
+          git config --global user.email '${{ steps.get-user-id.outputs.user-id }}+${{ steps.generate_token.outputs.app-slug }}[bot]@users.noreply.github.com'
+          gh auth setup-git
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+
       - name: Run update script
         run: |
           ./update.sh
+        env:
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
 
       - name: Update
         run: |
-          remote=upstream
-          remoteurl="https://$USER_NAME:$GH_TOKEN@github.com/monicahq/docker.git"
-          latest="$(gh api repos/monicahq/monica/releases/latest --jq '.tag_name' | cut -c 2-)"
-          branch="release-v$latest"
-          message="Update to v$latest"
+          latest="$(gh api repos/monicahq/monica/releases --jq '.[0].tag_name')"
+          branch="release-$latest"
+          message="Update to $latest"
 
           status=$(git status --porcelain)
           if [ -n "$status" ]; then
             git status
             git add -A
-            git config user.email $USER_EMAIL
-            git config user.name $USER_NAME
             git checkout -b $branch
             git commit -m "$message"
-            git remote remove $remote || true
-            git remote add -f $remote "$remoteurl" || true
-            git push --set-upstream $remote $branch
-            gh pr create --repo monicahq/docker --title "$message" --body "Update Monica to [v$latest](https://github.com/monicahq/monica/releases/tag/v$latest)."
+            git push --set-upstream origin $branch
+            gh pr create --repo monicahq/docker  --base main --title "$message" --body "Update Monica to [$latest](https://github.com/monicahq/monica/releases/tag/$latest)."
           else
             echo "Already up to date"
           fi
         env:
-          USER_EMAIL: ${{ secrets.USER_EMAIL }}
-          USER_NAME: ${{ secrets.USER_NAME }}
-          GH_TOKEN: ${{ secrets.PUSH_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}

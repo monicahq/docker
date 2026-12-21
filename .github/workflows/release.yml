@@ -45,9 +45,9 @@ jobs:
 
       - name: Update
         run: |
-          latest="$(gh api repos/monicahq/monica/releases/latest --jq '.tag_name' | cut -c 2-)"
-          branch="release-v$latest"
-          message="Update to v$latest"
+          latest="$(gh api repos/monicahq/monica/releases --jq '.[0].tag_name')"
+          branch="release-$latest"
+          message="Update to $latest"
 
           status=$(git status --porcelain)
           if [ -n "$status" ]; then
@@ -56,7 +56,7 @@ jobs:
             git checkout -b $branch
             git commit -m "$message"
             git push --set-upstream origin $branch
-            gh pr create --repo monicahq/docker  --base main --title "$message" --body "Update Monica to [v$latest](https://github.com/monicahq/monica/releases/tag/v$latest)."
+            gh pr create --repo monicahq/docker  --base main --title "$message" --body "Update Monica to [$latest](https://github.com/monicahq/monica/releases/tag/$latest)."
           else
             echo "Already up to date"
           fi

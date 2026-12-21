@@ -45,13 +45,16 @@ RUN set -eux; \
     \
     php /tmp/pie.phar install --no-cache \
         apcu/apcu:%%APCU_VERSION%% \
+        igbinary/igbinary:%%IGBINARY_VERSION%% \
         php-memcached/php-memcached:%%MEMCACHED_VERSION%% \
+        --enable-memcached-igbinary \
         phpredis/phpredis:%%REDIS_VERSION%% \
-        --enable-redis-zstd --enable-redis-lz4 --with-liblz4=/usr \
+        --enable-redis-igbinary --enable-redis-zstd --enable-redis-lz4 --with-liblz4=/usr \
     ; \
     rm -f /tmp/pie.phar; \
     docker-php-ext-enable \
         apcu \
+        igbinary \
         memcached \
         redis \
     ; \

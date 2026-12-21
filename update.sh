@@ -12,7 +12,13 @@ _template() {
 
 _packagistVersion() {
     package=$1
-    version=$(curl -fsSL "https://repo.packagist.org/p2/$package.json" | jq -r ".packages.[\"$package\"] | map(select(.version | contains(\"RC\") | not)) | .[0].version")
+    withRC=$2
+    withRC=${withRC:-false}
+    if [[ "$withRC" == "true" ]]; then
+        version=$(curl -fsSL "https://repo.packagist.org/p2/$package.json" | jq -r ".packages.[\"$package\"] | .[0].version")
+    else
+        version=$(curl -fsSL "https://repo.packagist.org/p2/$package.json" | jq -r ".packages.[\"$package\"] | map(select(.version | contains(\"RC\") | not)) | .[0].version")
+    fi
     # remove any leading "v" from the version string
     version="${version#v}"
     echo "$version"
@@ -58,6 +64,7 @@ declare -A document=(
 
 declare -A pieVersions=(
     [apcu]=$(_packagistVersion apcu/apcu)
+    [igbinary]=$(_packagistVersion igbinary/igbinary true)
     [memcached]=$(_packagistVersion php-memcached/php-memcached)
     [redis]=$(_packagistVersion phpredis/phpredis)
 )
@@ -70,6 +77,7 @@ pieDigest="${pieDigest#sha256:}"
 
 echo "  pie version: $pieVersion"
 echo "  Apcu version: ${pieVersions[apcu]}"
+echo "  Igbinary version: ${pieVersions[igbinary]}"
 echo "  Memcached version: ${pieVersions[memcached]}"
 echo "  Redis version: ${pieVersions[redis]}"
 
@@ -117,6 +125,7 @@ for release in "${releases[@]}"; do
             s/%%CMD%%/'"${cmd[$variant]}"'/;
             s@%%APACHE_DOCUMENT%%@'"${document[$variant]}"'@;
             s/%%APCU_VERSION%%/'"${pieVersions[apcu]}"'/;
+            s/%%IGBINARY_VERSION%%/'"${pieVersions[igbinary]}"'/;
             s/%%MEMCACHED_VERSION%%/'"${pieVersions[memcached]}"'/;
             s/%%REDIS_VERSION%%/'"${pieVersions[redis]}"'/;
             s/%%PIE_VERSION%%/'"$pieVersion"'/;

@@ -53,13 +53,16 @@ RUN set -eux; \
     \
     php /tmp/pie.phar install --no-cache \
         apcu/apcu:5.2.0 \
+        igbinary/igbinary:3.2.17RC1 \
         php-memcached/php-memcached:3.4.0 \
+        --enable-memcached-igbinary \
         phpredis/phpredis:6.3.0 \
-        --enable-redis-zstd --enable-redis-lz4 --with-liblz4=/usr \
+        --enable-redis-igbinary --enable-redis-zstd --enable-redis-lz4 --with-liblz4=/usr \
     ; \
     rm -f /tmp/pie.phar; \
     docker-php-ext-enable \
         apcu \
+        igbinary \
         memcached \
         redis \
     ; \
@@ -101,6 +104,12 @@ RUN set -eux; \
     } > ${PHP_INI_DIR}/conf.d/opcache-recommended.ini; \
     \
     echo 'apc.enable_cli=1' >> ${PHP_INI_DIR}/conf.d/docker-php-ext-apcu.ini; \
+    \
+    { \
+        echo 'apc.serializer=igbinary'; \
+        echo 'session.serialize_handler=igbinary'; \
+        echo 'session.upload_progress.enabled=0'; \
+    } >> "${PHP_INI_DIR}/conf.d/docker-php-ext-igbinary.ini"; \
     \
     { \
         echo 'memory_limit=${PHP_MEMORY_LIMIT}'; \

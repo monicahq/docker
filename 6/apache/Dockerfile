@@ -52,7 +52,7 @@ RUN set -eux; \
 	echo '16e87b4e3870dc3045690afaf0b6833dab4af23b418cebd121aedb96ffe1946d /tmp/pie.phar' | sha256sum --strict --check -; \
     \
     php /tmp/pie.phar install --no-cache \
-        apcu/apcu:5.1.28 \
+        apcu/apcu:5.2.0 \
         php-memcached/php-memcached:3.4.0 \
         phpredis/phpredis:6.3.0 \
         --enable-redis-zstd --enable-redis-lz4 --with-liblz4=/usr \
@@ -144,9 +144,9 @@ COPY --chown=www-data:www-data \
 WORKDIR /var/www/html
 
 # Define Monica version
-ENV MONICA_VERSION=v6.0.0-preview.2
-LABEL org.opencontainers.image.revision="1ee9cabc506de8192280ed9bd4e738955c49aa8f" \
-      org.opencontainers.image.version="v6.0.0-preview.2"
+ENV MONICA_VERSION=v6.0.0-preview.3
+LABEL org.opencontainers.image.revision="30ba3fba668a0ffcf184dbbdc113ad9a4f997f23" \
+      org.opencontainers.image.version="v6.0.0-preview.3"
 
 RUN set -eux; \
     \

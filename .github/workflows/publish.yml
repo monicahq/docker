@@ -39,7 +39,7 @@ jobs:
         run: |
           ./generate-stackbrew-library.sh | tee official-images/library/monica
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PUSH_GITHUB_TOKEN }}
 
       - name: Update
         working-directory: official-images

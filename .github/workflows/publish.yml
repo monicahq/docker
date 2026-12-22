@@ -38,6 +38,8 @@ jobs:
       - name: Run stackbrew
         run: |
           ./generate-stackbrew-library.sh | tee official-images/library/monica
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Update
         working-directory: official-images
@@ -72,8 +74,7 @@ jobs:
           git commit -m "$message"
 
           gh auth setup-git
-          git remote add "$remote" \
-            "https://github.com/$USER_NAME/official-images.git"
+          git remote add "$remote" "https://github.com/$USER_NAME/official-images.git"
           git push --set-upstream "$remote" "$branch"
           gh pr create \
             --repo docker-library/official-images \

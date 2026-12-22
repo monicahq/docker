@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - '**/Dockerfile'
+      - '.templates/**'
+      - 'update.sh'
+      - 'generate-stackbrew-library.sh'
   release:
     types: [created]
 

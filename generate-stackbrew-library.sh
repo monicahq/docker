@@ -76,6 +76,9 @@ for release in "${releases[@]}"; do
 		base=${base//*$variant}
 
 		commit="$(dockerfileCommit "$variant")"
+		if [[ "$release" == 4 ]]; then
+			commit="7ffc74385e243e2dac4d7013a3240c0ae1229f05"
+		fi
 		fullversion="$(cat "$variant/Dockerfile" | grep -iF "ENV MONICA_VERSION" | sed -E "s@ENV MONICA_VERSION=v([0-9.]+)@\1@")"
 
 		IFS=. read -r major minor patch <<< "${fullversion%%[-+]*}"

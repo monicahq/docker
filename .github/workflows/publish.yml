@@ -2,6 +2,10 @@ name: Publish official image
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git reference to checkout'
+        default: 'main'
 
 env:
   bashbrew-version: 0.1.14
@@ -9,16 +13,16 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
-
     environment: docker-official
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: monica-docker
           persist-credentials: false
-          
+          ref: ${{ github.event.inputs.ref }}
+          path: docker
+
       - name: Checkout official-images repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,41 +32,58 @@ jobs:
           persist-credentials: false
 
       - name: Install bashbrew
-        working-directory: monica-docker
+        working-directory: docker
         run: |
           curl -fsSL -o bashbrew https://github.com/docker-library/bashbrew/releases/download/v${{ env.bashbrew-version }}/bashbrew-amd64
           chmod +x "bashbrew"
 
       - name: Run stackbrew
-        working-directory: monica-docker
+        working-directory: docker
         run: |
           ./generate-stackbrew-library.sh | tee ../official-images/library/monica
+        env:
+          GH_TOKEN: ${{ secrets.PUSH_GITHUB_TOKEN }}
 
       - name: Update
         working-directory: official-images
         run: |
-          remote=upstream
-          remoteurl="https://$USER_NAME:$GH_TOKEN@github.com/$USER_NAME/official-images.git"
-          latest="$(gh api repos/monicahq/monica/releases/latest --jq '.tag_name' | cut -c 2-)"
-          branch="monica-v$latest"
-          message="Update Monica to v$latest"
+          set -euo pipefail
 
-          status=$(git status --porcelain)
-          if [ -n "$status" ]; then
-            git status
-            git add library/monica
-            git config user.email $USER_EMAIL
-            git config user.name $USER_NAME
-            git checkout -b $branch
-            git commit -m "$message"
-            git remote remove $remote || true
-            git remote add -f $remote "$remoteurl" || true
-            git push --set-upstream $remote $branch
-            gh pr create --repo docker-library/official-images --title "$message" --body "Update Monica to [v$latest](https://github.com/monicahq/monica/releases/tag/v$latest)."
-          else
-            echo "Already up to date"
+          : "${USER_EMAIL:?USER_EMAIL must be set}"
+          : "${USER_NAME:?USER_NAME must be set}"
+          : "${GH_TOKEN:?GH_TOKEN must be set}"
+
+          remote=upstream
+          latest="$(gh api repos/monicahq/monica/releases --jq '.[0].tag_name')"
+          if [[ -z "$latest" || "$latest" == "null" ]]; then
+            echo "::error::No Monica release was found."
+            exit 1
           fi
+
+          branch="monica-$latest"
+          message="Update Monica to $latest"
+          body="Update Monica to [$latest](https://github.com/monicahq/monica/releases/tag/$latest)."
+
+          git add -- library/monica
+          if git diff --cached --quiet -- library/monica; then
+            echo "Already up to date"
+            exit 0
+          fi
+
+          git status --short -- library/monica
+          git config user.email "$USER_EMAIL"
+          git config user.name "$USER_NAME"
+          git checkout -b "$branch"
+          git commit -m "$message"
+
+          gh auth setup-git
+          git remote add "$remote" "https://github.com/$USER_NAME/official-images.git"
+          git push --set-upstream "$remote" "$branch"
+          # gh pr create \
+          #   --repo docker-library/official-images \
+          #   --title "$message" \
+          #   --body "$body"
         env:
           USER_EMAIL: ${{ secrets.USER_EMAIL }}
           USER_NAME: ${{ secrets.USER_NAME }}
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PUSH_GITHUB_TOKEN }}

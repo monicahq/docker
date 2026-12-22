@@ -21,6 +21,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.inputs.ref }}
+          path: docker
 
       - name: Checkout official-images repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,11 +32,13 @@ jobs:
           persist-credentials: false
 
       - name: Install bashbrew
+        working-directory: docker
         run: |
           curl -fsSL -o bashbrew https://github.com/docker-library/bashbrew/releases/download/v${{ env.bashbrew-version }}/bashbrew-amd64
           chmod +x "bashbrew"
 
       - name: Run stackbrew
+        working-directory: docker
         run: |
           ./generate-stackbrew-library.sh | tee official-images/library/monica
         env:

@@ -40,7 +40,7 @@ jobs:
       - name: Run stackbrew
         working-directory: docker
         run: |
-          ./generate-stackbrew-library.sh | tee official-images/library/monica
+          ./generate-stackbrew-library.sh | tee ../official-images/library/monica
         env:
           GH_TOKEN: ${{ secrets.PUSH_GITHUB_TOKEN }}
 

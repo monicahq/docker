@@ -76,10 +76,10 @@ jobs:
           gh auth setup-git
           git remote add "$remote" "https://github.com/$USER_NAME/official-images.git"
           git push --set-upstream "$remote" "$branch"
-          gh pr create \
-            --repo docker-library/official-images \
-            --title "$message" \
-            --body "$body"
+          # gh pr create \
+          #   --repo docker-library/official-images \
+          #   --title "$message" \
+          #   --body "$body"
         env:
           USER_EMAIL: ${{ secrets.USER_EMAIL }}
           USER_NAME: ${{ secrets.USER_NAME }}

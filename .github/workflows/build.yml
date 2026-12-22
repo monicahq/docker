@@ -9,7 +9,6 @@ on:
       - '**/Dockerfile'
       - '.templates/**'
       - 'update.sh'
-      - 'generate-stackbrew-library.sh'
   release:
     types: [created]
 
